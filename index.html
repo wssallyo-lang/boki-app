@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簿記1級 忘却曲線アプリ</title>
+    <style>
+        body { 
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; 
+            background-color: #f7f9fa; 
+            color: #333; 
+            display: flex; 
+            justify-content: center; 
+            min-height: 100vh; 
+            padding: 40px 20px; 
+            box-sizing: border-box;
+            margin: 0; 
+        }
+        
+        .card { 
+            background: #ffffff; 
+            padding: 40px 40px; 
+            border-radius: 16px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); 
+            max-width: 800px; 
+            width: 100%; 
+            text-align: center; 
+            transition: opacity 0.4s ease; 
+            box-sizing: border-box; 
+            margin: auto; 
+        }
+        
+        .hidden { display: none !important; }
+
+        .header-top { display: flex; justify-content: flex-end; margin-bottom: -10px; }
+        .btn-icon { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #aaa; transition: 0.2s; padding: 0; }
+        .btn-icon:hover { color: #2c3e50; transform: rotate(45deg); }
+
+        .tabs { display: flex; margin-bottom: 30px; border-bottom: 2px solid #eee; margin-top: -10px; }
+        .tab-btn { flex: 1; padding: 15px 5px; background: none; border: none; font-size: 1em; font-weight: bold; color: #888; cursor: pointer; transition: 0.2s; border-bottom: 3px solid transparent; }
+        .tab-btn:hover { color: #2c3e50; background-color: #f8f9fa; }
+        .tab-btn.active { color: #2c3e50; border-bottom: 3px solid #2c3e50; }
+
+        .login-title { font-size: 1.4em; letter-spacing: 2px; color: #1a1a1a; margin-bottom: 10px; }
+        .login-desc { font-size: 0.9em; color: #666; margin-bottom: 30px; }
+        
+        .category { font-size: 0.85em; color: #888; letter-spacing: 1px; margin-bottom: 15px; text-transform: uppercase; }
+        .question { font-size: 0.95em; font-weight: bold; margin-bottom: 30px; line-height: 1.6; color: #222; text-align: left; }
+        .answer-area { margin-top: 20px; padding-top: 30px; border-top: 1px solid #eee; }
+        
+        .point-box { background-color: #e0f7fa; color: #006064; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; text-align: left; font-size: 0.95em; border-left: 5px solid #00acc1; line-height: 1.6; white-space: pre-wrap; font-weight: bold; }
+        
+        .answer-text { font-size: 0.95em; color: #c0392b; margin-bottom: 20px; background-color: #fdf6e3; padding: 20px; border-radius: 6px; border-left: 4px solid #e74c3c; white-space: pre-wrap; line-height: 1.6; font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; text-align: left; width: 100%; box-sizing: border-box; }
+        
+        .explanation { font-size: 0.95em; color: #555; text-align: left; background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; white-space: pre-wrap; line-height: 1.6; }
+        
+        .btn-main { background-color: #2c3e50; color: white; width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 1.1em; font-weight: bold; letter-spacing: 1px; cursor: pointer; transition: 0.2s; }
+        .btn-main:hover { background-color: #1a252f; }
+        .btn-main:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+
+        .evaluation-buttons { display: flex; gap: 10px; justify-content: space-between; }
+        .btn-eval { flex: 1; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; border: none; border-radius: 8px; padding: 12px 0; cursor: pointer; transition: 0.2s; }
+        .btn-eval:hover { opacity: 0.8; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .btn-again { background-color: #e74c3c; }
+        .btn-hard { background-color: #e67e22; }
+        .btn-good { background-color: #27ae60; }
+        .btn-easy { background-color: #3498db; }
+        .time-label { font-size: 0.75em; opacity: 0.9; margin-bottom: 4px; font-weight: normal; }
+        .btn-text { font-size: 1.05em; font-weight: bold; }
+
+        .header-actions { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .btn-back { background: none; border: none; color: #888; cursor: pointer; font-size: 0.9em; text-decoration: underline; }
+        .btn-undo { background: none; border: none; color: #e67e22; cursor: pointer; font-size: 0.9em; font-weight: bold; margin-left: 15px; padding: 0; text-decoration: underline; }
+        .btn-undo:hover { color: #d35400; }
+
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 20px 10px; border-bottom: 1px solid #eee; text-align: left;}
+        .setting-label { font-weight: bold; color: #333; font-size: 1.05em; }
+        .switch { position: relative; display: inline-block; width: 54px; height: 30px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 4px; bottom: 4px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        input:checked + .slider { background-color: #27ae60; }
+        input:checked + .slider:before { transform: translateX(24px); }
+        
+        .panel-box { border: 2px solid #eee; border-radius: 12px; padding: 25px; margin-bottom: 20px; background: #fff; text-align: left; }
+        .panel-title { margin-top: 0; font-size: 1.2em; display: flex; align-items: center; gap: 8px; }
+        .level-select { width: 100%; padding: 15px; font-size: 1.05em; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 20px; outline: none; background-color: #f8f9fa; }
+
+        .level-section { margin-bottom: 40px; text-align: left; }
+        .level-title { font-size: 1.3em; color: #fff; background-color: #2c3e50; padding: 10px 15px; border-radius: 8px; margin-bottom: 15px; }
+        details { background: #f8f9fa; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; overflow: hidden; text-align: left; }
+        summary { padding: 15px; font-weight: bold; cursor: pointer; outline: none; display: flex; align-items: center; position: relative; }
+        summary:hover { background: #eef1f5; }
+        summary::before { content: '▶'; display: inline-block; width: 20px; font-size: 0.8em; color: #888; transition: transform 0.2s; }
+        details[open] > summary::before { transform: rotate(90deg); }
+        .q-item { padding: 20px; border-top: 1px solid #ddd; background: #fff; }
+        .q-item-text { font-weight: bold; margin: 0 0 15px 0; white-space: pre-wrap; line-height: 1.6; color: #222; }
+        .q-item-ans { background: #fdf6e3; padding: 15px; border-radius: 6px; font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; font-size: 0.95em; color: #c0392b; white-space: pre-wrap; margin-bottom: 15px; border-left: 4px solid #e74c3c; line-height: 1.6; }
+        .q-item-exp { font-size: 0.9em; color: #555; white-space: pre-wrap; margin-bottom: 0; line-height: 1.6; }
+        .q-empty { padding: 20px; color: #888; text-align: center; font-size: 0.9em; }
+
+        #calendar-container { width: 100%; margin-top: 15px; }
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-weight: bold; color: #2c3e50; font-size: 1.1em; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+        .calendar-day-header { text-align: center; font-size: 0.8em; color: #888; margin-bottom: 5px; font-weight: bold; }
+        .calendar-day { aspect-ratio: 1; border-radius: 6px; border: 1px solid #eee; display: flex; align-items: center; justify-content: center; font-size: 0.9em; color: #333; transition: 0.2s; font-weight: bold; cursor: default; }
+        .calendar-day:hover { transform: scale(1.1); box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 1; position: relative; }
+        .calendar-day.empty { border: none; background: transparent; cursor: default; }
+        .calendar-day.empty:hover { transform: none; box-shadow: none; z-index: 0; }
+        
+        .bg-level-0 { background-color: #ffffff; }
+        .bg-level-1 { background-color: #fce4ec; color: #d81b60; border-color: #f8bbd0; }
+        .bg-level-2 { background-color: #f48fb1; color: #fff; border-color: #f06292; }
+        .bg-level-3 { background-color: #e91e63; color: #fff; border-color: #d81b60; }
+        .bg-level-4 { background-color: #ef5350; color: #fff; border-color: #e53935; }
+        .bg-level-5 { background-color: #d32f2f; color: #fff; border-color: #c62828; }
+        
+        .login-input { width: 100%; padding: 15px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 1em; }
+    </style>
+</head>
+<body>
+
+    <div class="card" id="login-card">
+        <h2 class="login-title">LOGIN</h2>
+        <p class="login-desc">アプリを利用するにはログインしてください。</p>
+        
+        <input type="text" id="id-input" class="login-input" placeholder="ログインID（半角英数字）">
+        <input type="password" id="password-input" class="login-input" placeholder="パスワード（6文字以上）" style="margin-bottom: 25px;">
+        
+        <button class="btn-main" onclick="loginApp()" style="margin-bottom: 15px;">ログイン</button>
+        <button class="btn-main" onclick="signupApp()" style="background-color: #95a5a6;">新規登録</button>
+    </div>
+
+    <div class="card hidden" id="level-card">
+        <div class="header-top">
+            <button class="btn-icon" onclick="openSettings()" title="設定 / 記録">⚙️</button>
+        </div>
+        
+        <div class="tabs">
+            <button id="tab-normal" class="tab-btn active" onclick="switchMainTab('normal')">📚 通常学習</button>
+            <button id="tab-kenta" class="tab-btn" onclick="switchMainTab('kenta')">☀️ けんた式</button>
+            <button id="tab-list" class="tab-btn" onclick="switchMainTab('list')">📋 問題一覧</button>
+        </div>
+
+        <div id="panel-normal">
+            <h2 class="login-title">NORMAL LEARNING</h2>
+            <p class="login-desc">復習と新規学習を自分のペースで自由に進めます。</p>
+            
+            <div class="panel-box" style="border-color: #3498db;">
+                <h3 class="panel-title" style="color: #2980b9;">📚 通常学習</h3>
+                <select id="normal-level-select" class="level-select">
+                    <option value="intro">入門編（基礎的な仕訳の確認）</option>
+                    <option value="basic">基礎編（本試験レベルの標準問題）</option>
+                    <option value="advanced">実践編（複雑な複合論点・難問）</option>
+                </select>
+                <button class="btn-main" onclick="startNormalLearning()" style="background-color: #3498db;">通常学習を開始</button>
+            </div>
+        </div>
+
+        <div id="panel-kenta" class="hidden">
+            <h2 class="login-title">KENTA METHOD</h2>
+            <p class="login-desc">夜の学習（13問）と翌朝の復習をルーティン化します。</p>
+
+            <div class="panel-box" style="border-color: #2c3e50;">
+                <h3 class="panel-title" style="color: #2c3e50;">🌙 夜の学習 <span style="font-size:0.75em; color:#888; font-weight:normal;">(1日最大13問)</span></h3>
+                <select id="kenta-level-select" class="level-select">
+                    <option value="intro">入門編（基礎的な仕訳の確認）</option>
+                    <option value="basic">基礎編（本試験レベルの標準問題）</option>
+                    <option value="advanced">実践編（複雑な複合論点・難問）</option>
+                </select>
+                <p id="kenta-night-warning" class="hidden" style="color: #e74c3c; font-size: 0.85em; font-weight: bold; margin-bottom: 10px;">※先に「朝の復習」を完了させてください</p>
+                <button id="btn-start-night" class="btn-main" onclick="startKentaNight()">夜の学習を開始</button>
+            </div>
+
+            <div class="panel-box" style="border-color: #f39c12; background-color: #fdfaf2;">
+                <h3 class="panel-title" style="color: #f39c12;">☀️ 朝の復習</h3>
+                <p id="morning-status" style="font-size: 0.9em; color: #555; line-height: 1.6; margin-bottom: 20px; font-weight: bold;">昨晩学習した問題を取得中...</p>
+                <button class="btn-main" id="btn-start-morning" onclick="startKentaMorning()" style="background-color: #f39c12;">朝の復習を開始</button>
+            </div>
+        </div>
+
+        <div id="panel-list" class="hidden">
+            <h2 class="login-title">QUESTION LIST</h2>
+            <p class="login-desc">登録されているすべての問題を確認できます。</p>
+            <div id="app-list-container" style="margin-top: 20px;">
+                <p class="q-empty">データを読み込んでいます...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card hidden" id="settings-card">
+        <h2 class="login-title" style="margin-bottom: 30px;">⚙️ 設定 / 記録</h2>
+        
+        <div class="setting-item" style="flex-direction: column; align-items: stretch; border-bottom: none; padding-bottom: 0;">
+            <div id="calendar-container"></div>
+        </div>
+
+        <div class="setting-item" style="border-top: 2px dashed #eee; margin-top: 20px; padding-top: 20px;">
+            <span class="setting-label">要点・ポイントの表示</span>
+            <label class="switch">
+                <input type="checkbox" id="setting-show-point" onchange="toggleSetting('showPoint')">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="setting-item" style="border-top: 2px dashed #eee; margin-top: 20px; padding-top: 20px;">
+            <span class="setting-label">🛠️ テストモード（開発用）</span>
+            <label class="switch">
+                <input type="checkbox" id="setting-test-mode" onchange="toggleSetting('testMode')">
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div class="setting-item hidden" id="virtual-time-container" style="flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 10px;">
+            <span class="setting-label" style="font-size: 0.9em; color: #e74c3c;">仮想現在時刻（タイムトラベル）</span>
+            <input type="datetime-local" id="setting-virtual-time" onchange="toggleSetting('virtualTime')" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1.1em;">
+            <p style="font-size: 0.75em; color: #888; margin: 0; line-height: 1.4;">※設定を変更した後は、一度メニュー画面に戻ってリロードしてください。<br>※現在時刻に戻す場合は、テストモードをOFFにしてください。</p>
+        </div>
+
+        <button class="btn-main" style="margin-top: 40px; background-color: #e74c3c;" onclick="logoutApp()">ログアウト</button>
+        <button class="btn-main" style="margin-top: 15px; background-color: #95a5a6;" onclick="closeSettings()">メニューに戻る</button>
+    </div>
+
+    <div class="card hidden" id="app-card">
+        <div class="header-actions">
+            <div style="display: flex; align-items: center;">
+                <button class="btn-back" onclick="backToMenu()">← メニューに戻る</button>
+                <button id="btn-undo" class="btn-undo hidden" onclick="undoLastAnswer()">↩️ 1つ戻る</button>
+            </div>
+            
+            <div style="text-align: right;">
+                <div class="category" id="category" style="margin-bottom: 4px;"></div>
+                <div id="play-count" style="font-size: 0.7em; color: #bdc3c7; letter-spacing: 0.5px;"></div>
+            </div>
+        </div>
+        
+        <div class="question" id="question"></div>
+        <button id="btn-show" class="btn-main" onclick="showAnswer()">解答を見る</button>
+        
+        <div id="answer-area" class="answer-area hidden">
+            <div id="point-area" class="point-box hidden"></div>
+            <div class="answer-text" id="answer"></div>
+            <div class="explanation" id="explanation"></div>
+            
+            <div id="sr-buttons">
+                <p style="font-size: 0.85em; color: #888; margin-bottom: 15px; font-weight: bold;">「◎ ◯ △ ×」で学習を管理</p>
+                <div class="evaluation-buttons">
+                    <button class="btn-eval btn-again" onclick="evaluateAnswer('again')"><div id="time-again" class="time-label"></div><div class="btn-text">もう一度</div></button>
+                    <button class="btn-eval btn-hard" onclick="evaluateAnswer('hard')"><div id="time-hard" class="time-label"></div><div class="btn-text">難しい</div></button>
+                    <button class="btn-eval btn-good" onclick="evaluateAnswer('good')"><div id="time-good" class="time-label"></div><div class="btn-text">普通</div></button>
+                    <button class="btn-eval btn-easy" onclick="evaluateAnswer('easy')"><div id="time-easy" class="time-label"></div><div class="btn-text">簡単</div></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 🌟 追加：setDoc, getDoc をインポート 🌟
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, doc, updateDoc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBC89d1n0yXBatPQpjZvKoPZZVOyvUbHnk",
+            authDomain: "boki-40bc7.firebaseapp.com",
+            projectId: "boki-40bc7",
+            storageBucket: "boki-40bc7.firebasestorage.app",
+            messagingSenderId: "17010834670",
+            appId: "1:17010834670:web:f58de4ce06390f26e287ff"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app); 
+
+        const TEST_MODE = true; 
+
+        let questionsData = []; 
+        let currentLevel = ''; 
+        let currentIndex = 0;
+
+        let appMode = 'normal'; 
+        let morningQueue = [];  
+        let nightQueue = [];
+        let normalQueue = [];
+        let lastQuestionState = null;
+
+        let currentCalYear = new Date().getFullYear();
+        let currentCalMonth = new Date().getMonth();
+
+        let userSettings = { showPoint: true, testMode: false, virtualTime: '' };
+
+        window.switchMainTab = switchMainTab;
+        window.startNormalLearning = startNormalLearning; 
+        window.startKentaNight = startKentaNight;
+        window.startKentaMorning = startKentaMorning;
+        window.backToMenu = backToMenu; 
+        window.showAnswer = showAnswer; 
+        window.evaluateAnswer = evaluateAnswer;
+        window.undoLastAnswer = undoLastAnswer;
+        window.openSettings = openSettings;
+        window.closeSettings = closeSettings;
+        window.toggleSetting = toggleSetting;
+        window.changeCalMonth = changeCalMonth;
+        window.loginApp = loginApp;
+        window.signupApp = signupApp;
+        window.logoutApp = logoutApp;
+
+        // 🌟 新規追加：クラウドからユーザー専用の記録（ローカルデータ）を引っ張ってくる 🌟
+        async function loadUserData(uid) {
+            try {
+                const userDoc = await getDoc(doc(db, "users", uid));
+                if (userDoc.exists()) {
+                    const data = userDoc.data();
+                    // クラウドに保存されていた設定や記録をローカルに上書きする
+                    if (data.bokiSettings) {
+                        localStorage.setItem('bokiSettings', JSON.stringify(data.bokiSettings));
+                        userSettings = { ...userSettings, ...data.bokiSettings };
+                    }
+                    if (data.bokiKentaDailyStats) localStorage.setItem('bokiKentaDailyStats', JSON.stringify(data.bokiKentaDailyStats));
+                    if (data.bokiActivityLog) localStorage.setItem('bokiActivityLog', JSON.stringify(data.bokiActivityLog));
+                    
+                    if (data.kentaLastIds) {
+                        if (data.kentaLastIds.intro) localStorage.setItem('bokiKentaLastId_intro', data.kentaLastIds.intro);
+                        if (data.kentaLastIds.basic) localStorage.setItem('bokiKentaLastId_basic', data.kentaLastIds.basic);
+                        if (data.kentaLastIds.advanced) localStorage.setItem('bokiKentaLastId_advanced', data.kentaLastIds.advanced);
+                    }
+
+                    // 画面への反映
+                    document.getElementById('setting-show-point').checked = userSettings.showPoint;
+                    document.getElementById('setting-test-mode').checked = userSettings.testMode;
+                    if (userSettings.virtualTime) document.getElementById('setting-virtual-time').value = userSettings.virtualTime;
+                    if (userSettings.testMode) document.getElementById('virtual-time-container').classList.remove('hidden');
+                    else document.getElementById('virtual-time-container').classList.add('hidden');
+                }
+            } catch (e) {
+                console.error("データ復元エラー: ", e);
+            }
+        }
+
+        // 🌟 新規追加：ローカルの記録をクラウドにバックアップ（同期）する 🌟
+        async function syncUserData() {
+            if (!auth.currentUser) return;
+            const uid = auth.currentUser.uid;
+            const data = {
+                bokiSettings: JSON.parse(localStorage.getItem('bokiSettings')) || userSettings,
+                bokiKentaDailyStats: JSON.parse(localStorage.getItem('bokiKentaDailyStats')) || null,
+                bokiActivityLog: JSON.parse(localStorage.getItem('bokiActivityLog')) || null,
+                kentaLastIds: {
+                    intro: localStorage.getItem('bokiKentaLastId_intro') || '',
+                    basic: localStorage.getItem('bokiKentaLastId_basic') || '',
+                    advanced: localStorage.getItem('bokiKentaLastId_advanced') || ''
+                },
+                lastSync: new Date().getTime()
+            };
+            try {
+                await setDoc(doc(db, "users", uid), data, { merge: true });
+            } catch (e) {
+                console.error("データ同期エラー: ", e);
+            }
+        }
+
+        // ログイン状態の監視
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                document.getElementById('login-card').classList.add('hidden');
+                document.getElementById('level-card').classList.remove('hidden');
+                
+                // 🌟 追加：ログイン成功時にクラウドから記録を引っ張ってくる 🌟
+                await loadUserData(user.uid);
+                
+                fetchQuestionsFromDB();
+            } else {
+                document.getElementById('login-card').classList.remove('hidden');
+                document.getElementById('level-card').classList.add('hidden');
+                document.getElementById('app-card').classList.add('hidden');
+                document.getElementById('settings-card').classList.add('hidden');
+            }
+        });
+
+        async function loginApp() {
+            const userId = document.getElementById('id-input').value.trim();
+            const pass = document.getElementById('password-input').value;
+            if (!userId || !pass) return alert("IDとパスワードを入力してください。");
+            
+            if (!/^[a-zA-Z0-9]+$/.test(userId)) {
+                return alert("【エラー】IDは「半角英数字」のみで入力してください！（日本語やスペースは使えません）");
+            }
+            
+            const fakeEmail = `${userId}@dummy.boki.com`;
+            
+            try {
+                await signInWithEmailAndPassword(auth, fakeEmail, pass);
+            } catch (e) {
+                alert("ログイン失敗: パスワードかIDが間違っている可能性があります。\n(詳細: " + e.message + ")");
+            }
+        }
+
+        async function signupApp() {
+            const userId = document.getElementById('id-input').value.trim();
+            const pass = document.getElementById('password-input').value;
+            if (!userId || !pass) return alert("IDとパスワードを入力してください。");
+            
+            if (!/^[a-zA-Z0-9]+$/.test(userId)) {
+                return alert("【エラー】IDは「半角英数字」のみで入力してください！（日本語やスペースは使えません）");
+            }
+            
+            const fakeEmail = `${userId}@dummy.boki.com`;
+            
+            try {
+                await createUserWithEmailAndPassword(auth, fakeEmail, pass);
+                alert("新規登録が完了し、ログインしました！");
+            } catch (e) {
+                if (e.code === 'auth/weak-password') {
+                    alert("登録失敗: パスワードは「6文字以上」で設定してください！");
+                } else if (e.code === 'auth/email-already-in-use') {
+                    alert("登録失敗: このIDはすでに使われています。別のIDにしてください。");
+                } else {
+                    alert("登録失敗: " + e.message);
+                }
+            }
+        }
+
+        async function logoutApp() {
+            await signOut(auth);
+            alert("ログアウトしました。");
+        }
+
+        function getNowDate() {
+            if (userSettings.testMode && userSettings.virtualTime) {
+                return new Date(userSettings.virtualTime);
+            }
+            return new Date();
+        }
+
+        function getNow() {
+            return getNowDate().getTime();
+        }
+
+        function getTodayStart() {
+            let now = getNowDate(); 
+            if (now.getHours() < 4) {
+                now.setDate(now.getDate() - 1);
+            }
+            now.setHours(4, 0, 0, 0);
+            return now.getTime();
+        }
+
+        function getKentaDailyCount() {
+            let now = getNowDate(); 
+            if (now.getHours() < 4) now.setDate(now.getDate() - 1);
+            const todayStr = now.toLocaleDateString();
+            
+            let stats = JSON.parse(localStorage.getItem('bokiKentaDailyStats'));
+            if (!stats || stats.date !== todayStr) {
+                stats = { date: todayStr, count: 0 };
+            }
+            return stats;
+        }
+
+        function incrementKentaDailyCount() {
+            let stats = getKentaDailyCount();
+            stats.count += 1;
+            localStorage.setItem('bokiKentaDailyStats', JSON.stringify(stats));
+        }
+
+        function decrementKentaDailyCount() {
+            let stats = getKentaDailyCount();
+            if (stats.count > 0) {
+                stats.count -= 1;
+                localStorage.setItem('bokiKentaDailyStats', JSON.stringify(stats));
+            }
+        }
+
+        function recordActivity() {
+            const d = getNowDate();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const dateKey = `${yyyy}-${mm}-${dd}`; 
+
+            let log = JSON.parse(localStorage.getItem('bokiActivityLog')) || {};
+            log[dateKey] = (log[dateKey] || 0) + 1;
+            localStorage.setItem('bokiActivityLog', JSON.stringify(log));
+        }
+
+        function undoActivity() {
+            const d = getNowDate();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const dateKey = `${yyyy}-${mm}-${dd}`;
+
+            let log = JSON.parse(localStorage.getItem('bokiActivityLog')) || {};
+            if (log[dateKey]) {
+                log[dateKey] -= 1;
+                if (log[dateKey] <= 0) delete log[dateKey];
+                localStorage.setItem('bokiActivityLog', JSON.stringify(log));
+                
+                currentCalYear = d.getFullYear();
+                currentCalMonth = d.getMonth();
+                renderCalendar(currentCalYear, currentCalMonth);
+            }
+        }
+
+        function renderCalendar(year, month) {
+            const container = document.getElementById('calendar-container');
+            if (!container) return;
+
+            const log = JSON.parse(localStorage.getItem('bokiActivityLog')) || {};
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let html = `
+                <div class="calendar-header">
+                    <button onclick="changeCalMonth(-1)" style="border:none;background:none;cursor:pointer;font-size:1.2em;color:#3498db;">◀</button>
+                    <span>📅 ${year}年 ${month + 1}月</span>
+                    <button onclick="changeCalMonth(1)" style="border:none;background:none;cursor:pointer;font-size:1.2em;color:#3498db;">▶</button>
+                </div>
+                <div class="calendar-grid">
+                    <div class="calendar-day-header" style="color:#e74c3c;">日</div>
+                    <div class="calendar-day-header">月</div>
+                    <div class="calendar-day-header">火</div>
+                    <div class="calendar-day-header">水</div>
+                    <div class="calendar-day-header">木</div>
+                    <div class="calendar-day-header">金</div>
+                    <div class="calendar-day-header" style="color:#2980b9;">土</div>
+            `;
+
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="calendar-day empty"></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const mm = String(month + 1).padStart(2, '0');
+                const dd = String(d).padStart(2, '0');
+                const dateKey = `${year}-${mm}-${dd}`;
+                const count = log[dateKey] || 0;
+
+                let level = 0;
+                if (count > 0 && count <= 4) level = 1;        
+                else if (count >= 5 && count <= 14) level = 2; 
+                else if (count >= 15 && count <= 29) level = 3;
+                else if (count >= 30 && count <= 49) level = 4;
+                else if (count >= 50) level = 5;               
+
+                html += `<div class="calendar-day bg-level-${level}" title="${dateKey} : ${count}問学習">${d}</div>`;
+            }
+
+            html += `</div>`;
+            html += `
+                <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; margin-top:15px; font-size:0.8em; color:#888; font-weight:bold;">
+                    <span>少</span>
+                    <div style="width:14px;height:14px;border:1px solid #eee;background-color:#ffffff;border-radius:3px;"></div>
+                    <div style="width:14px;height:14px;background-color:#fce4ec;border:1px solid #f8bbd0;border-radius:3px;"></div>
+                    <div style="width:14px;height:14px;background-color:#f48fb1;border:1px solid #f06292;border-radius:3px;"></div>
+                    <div style="width:14px;height:14px;background-color:#e91e63;border:1px solid #d81b60;border-radius:3px;"></div>
+                    <div style="width:14px;height:14px;background-color:#ef5350;border:1px solid #e53935;border-radius:3px;"></div>
+                    <div style="width:14px;height:14px;background-color:#d32f2f;border:1px solid #c62828;border-radius:3px;"></div>
+                    <span>多</span>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function changeCalMonth(delta) {
+            currentCalMonth += delta;
+            if (currentCalMonth < 0) {
+                currentCalMonth = 11;
+                currentCalYear--;
+            } else if (currentCalMonth > 11) {
+                currentCalMonth = 0;
+                currentCalYear++;
+            }
+            renderCalendar(currentCalYear, currentCalMonth);
+        }
+
+        async function fetchQuestionsFromDB() {
+            try {
+                const querySnapshot = await getDocs(collection(db, "questions"));
+                questionsData = [];
+                querySnapshot.forEach((doc) => { 
+                    const data = doc.data();
+                    if (!data.isEmptyChapter) questionsData.push({ id: doc.id, ...data }); 
+                });
+                
+                questionsData.sort((a, b) => {
+                    const chapOrderA = a.chapterOrderNum !== undefined ? a.chapterOrderNum : Number.MAX_SAFE_INTEGER;
+                    const chapOrderB = b.chapterOrderNum !== undefined ? b.chapterOrderNum : Number.MAX_SAFE_INTEGER;
+                    if (chapOrderA !== chapOrderB) return chapOrderA - chapOrderB;
+
+                    const catOrderA = a.catOrderNum !== undefined ? a.catOrderNum : Number.MAX_SAFE_INTEGER;
+                    const catOrderB = b.catOrderNum !== undefined ? b.catOrderNum : Number.MAX_SAFE_INTEGER;
+                    if (catOrderA !== catOrderB) return catOrderA - catOrderB;
+                    
+                    const orderA = a.orderNum !== undefined ? a.orderNum : Number.MAX_SAFE_INTEGER;
+                    const orderB = b.orderNum !== undefined ? b.orderNum : Number.MAX_SAFE_INTEGER;
+                    if (orderA === orderB) return a.id.localeCompare(b.id);
+                    return orderA - orderB;
+                });
+
+                prepareMorningReview();
+
+                if (appMode === 'list') {
+                    renderAppQuestionList();
+                }
+
+            } catch (error) { console.error("データ読み込みエラー:", error); }
+        }
+
+        function openSettings() {
+            document.getElementById('level-card').classList.add('hidden');
+            document.getElementById('settings-card').classList.remove('hidden');
+            
+            const d = getNowDate();
+            currentCalYear = d.getFullYear();
+            currentCalMonth = d.getMonth();
+            renderCalendar(currentCalYear, currentCalMonth);
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-card').classList.add('hidden');
+            document.getElementById('level-card').classList.remove('hidden');
+            if (userSettings.testMode) {
+                prepareMorningReview();
+            }
+        }
+
+        function toggleSetting(settingKey) {
+            if (settingKey === 'showPoint') {
+                userSettings.showPoint = document.getElementById('setting-show-point').checked;
+            } else if (settingKey === 'testMode') {
+                userSettings.testMode = document.getElementById('setting-test-mode').checked;
+                if (userSettings.testMode) {
+                    document.getElementById('virtual-time-container').classList.remove('hidden');
+                    if (!userSettings.virtualTime) {
+                        const now = new Date();
+                        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                        userSettings.virtualTime = now.toISOString().slice(0, 16);
+                        document.getElementById('setting-virtual-time').value = userSettings.virtualTime;
+                    }
+                } else {
+                    document.getElementById('virtual-time-container').classList.add('hidden');
+                }
+            } else if (settingKey === 'virtualTime') {
+                userSettings.virtualTime = document.getElementById('setting-virtual-time').value;
+                const d = getNowDate();
+                currentCalYear = d.getFullYear();
+                currentCalMonth = d.getMonth();
+                renderCalendar(currentCalYear, currentCalMonth);
+            }
+            localStorage.setItem('bokiSettings', JSON.stringify(userSettings));
+            
+            // 🌟 追加：設定を変えたらクラウドにも保存 🌟
+            syncUserData();
+        }
+
+        function switchMainTab(tab) {
+            appMode = tab;
+            document.getElementById('tab-normal').classList.toggle('active', tab === 'normal');
+            document.getElementById('tab-kenta').classList.toggle('active', tab === 'kenta');
+            document.getElementById('tab-list').classList.toggle('active', tab === 'list');
+            
+            document.getElementById('panel-normal').classList.add('hidden');
+            document.getElementById('panel-kenta').classList.add('hidden');
+            document.getElementById('panel-list').classList.add('hidden');
+
+            if (tab === 'normal') {
+                document.getElementById('panel-normal').classList.remove('hidden');
+            } else if (tab === 'kenta') {
+                document.getElementById('panel-kenta').classList.remove('hidden');
+                prepareMorningReview();
+            } else if (tab === 'list') {
+                document.getElementById('panel-list').classList.remove('hidden');
+                renderAppQuestionList();
+            }
+        }
+
+        function renderAppQuestionList() {
+            const container = document.getElementById('app-list-container');
+            if (questionsData.length === 0) {
+                container.innerHTML = '<p class="q-empty">登録された問題がありません。</p>';
+                return;
+            }
+
+            const levelNames = { 'intro': '入門編', 'basic': '基礎編', 'advanced': '実践編' };
+            const groupedData = { intro: {}, basic: {}, advanced: {} };
+            
+            questionsData.forEach(q => {
+                const lvl = q.level || 'intro'; 
+                const chap = q.chapter || '章未設定';
+                const cat = q.category || 'カテゴリ未設定';
+                
+                if (!groupedData[lvl]) groupedData[lvl] = {};
+                if (!groupedData[lvl][chap]) groupedData[lvl][chap] = {};
+                if (!groupedData[lvl][chap][cat]) groupedData[lvl][chap][cat] = [];
+                groupedData[lvl][chap][cat].push(q);
+            });
+
+            let html = '';
+            ['intro', 'basic', 'advanced'].forEach(lvlKey => {
+                const chaptersObj = groupedData[lvlKey];
+                const chapNames = Object.keys(chaptersObj);
+                
+                if (chapNames.length > 0) {
+                    html += `<div class="level-section"><div class="level-title">${levelNames[lvlKey]}</div>`;
+                    
+                    let chapArray = chapNames.map(name => {
+                        const cats = chaptersObj[name];
+                        let minOrder = Number.MAX_SAFE_INTEGER;
+                        let qCount = 0;
+                        for(let c in cats) {
+                            cats[c].forEach(q => { 
+                                if(q.chapterOrderNum !== undefined && q.chapterOrderNum < minOrder) minOrder = q.chapterOrderNum; 
+                                qCount++;
+                            });
+                        }
+                        return { name: name, categories: cats, order: minOrder, count: qCount };
+                    });
+                    
+                    chapArray.sort((a, b) => a.order - b.order);
+
+                    chapArray.forEach(chapItem => {
+                        const chapName = chapItem.name;
+                        const chapCats = chapItem.categories;
+                        
+                        html += `
+                        <details style="margin-bottom: 10px;">
+                            <summary style="font-size: 1.05em; color: #2980b9; background-color: #eaf2f8; border: 1px solid #d4e6f1;">
+                                📁 ${chapName} <span style="color:#888; font-weight:normal; margin-left:10px; font-size: 0.9em;">(${chapItem.count}問)</span>
+                            </summary>
+                            <div style="margin-left: 10px; padding-top: 10px;">`;
+                        
+                        let catArray = Object.keys(chapCats).map(name => {
+                            const qs = chapCats[name];
+                            let minOrder = Number.MAX_SAFE_INTEGER;
+                            qs.forEach(q => { if(q.catOrderNum !== undefined && q.catOrderNum < minOrder) minOrder = q.catOrderNum; });
+                            return { name: name, questions: qs, order: minOrder };
+                        });
+                        
+                        catArray.sort((a, b) => a.order - b.order);
+                        
+                        catArray.forEach(catItem => {
+                            const catName = catItem.name;
+                            const catQuestions = catItem.questions;
+                            
+                            html += `
+                            <details style="margin-bottom: 5px;">
+                                <summary style="background-color: #fff; border: 1px solid #eee;">
+                                    📄 ${catName} <span style="color:#888; font-weight:normal; margin-left:10px;">(${catQuestions.length}問)</span>
+                                </summary>
+                                <div>`;
+                            
+                            catQuestions.forEach((q, index) => {
+                                html += `
+                                <div class="q-item">
+                                    <p class="q-item-text" style="margin-bottom: 15px;">Q${index + 1}. ${q.question}</p>
+                                    ${q.point ? `<div class="point-box" style="margin-bottom: 15px;">💡 要点・ポイント\n${q.point}</div>` : ''}
+                                    <div class="q-item-ans">${q.answer}</div>
+                                    <p class="q-item-exp"><strong>解説:</strong><br>${q.explanation || 'なし'}</p>
+                                </div>`;
+                            });
+                            html += `</div></details>`;
+                        });
+                        html += `</div></details>`;
+                    });
+                    html += `</div>`;
+                }
+            });
+            container.innerHTML = html;
+        }
+
+        function prepareMorningReview() {
+            const now = getNow(); 
+            
+            let recentQuestions = questionsData.filter(q => {
+                if (!q.kentaNightReviewedAt || q.status === 'mastered') return false;
+                
+                let next4AM = new Date(q.kentaNightReviewedAt);
+                if (next4AM.getHours() >= 4) {
+                    next4AM.setDate(next4AM.getDate() + 1);
+                }
+                next4AM.setHours(4, 0, 0, 0);
+
+                if (userSettings.testMode) return true;
+
+                return now >= next4AM.getTime();
+            });
+
+            const statusEl = document.getElementById('morning-status');
+            const btnMorning = document.getElementById('btn-start-morning');
+            const btnNight = document.getElementById('btn-start-night');
+            const warningNight = document.getElementById('kenta-night-warning');
+            
+            if (recentQuestions.length === 0) {
+                if(statusEl) statusEl.innerText = "朝の復習待ちの問題はありません。\n夜の学習を行うと、翌朝4時以降にここに復習問題が表示されます。";
+                if(btnMorning) {
+                    btnMorning.disabled = true;
+                    btnMorning.style.backgroundColor = "#bdc3c7";
+                }
+                if(btnNight) btnNight.disabled = false;
+                if(warningNight) warningNight.classList.add('hidden');
+            } else {
+                if(statusEl) statusEl.innerText = `昨晩学習した問題が ${recentQuestions.length} 問あります！\n順番通りに出題されます。`;
+                if(btnMorning) {
+                    btnMorning.disabled = false;
+                    btnMorning.style.backgroundColor = "#f39c12"; 
+                }
+                if(btnNight) btnNight.disabled = true;
+                if(warningNight) warningNight.classList.remove('hidden');
+            }
+            
+            morningQueue = [...recentQuestions];
+        }
+
+        function startNormalLearning() {
+            if (questionsData.length === 0) return alert("データ読み込み中...");
+            appMode = 'normal';
+            currentLevel = document.getElementById('normal-level-select').value;
+            
+            const now = getNow(); 
+            const todayStart = getTodayStart(); 
+            
+            let reviewQueue = questionsData.filter(q => {
+                let isStarted = !!q.lastReviewed;
+                let isReviewedToday = q.lastReviewed && (q.lastReviewed >= todayStart);
+                return q.level === currentLevel && isStarted && !isReviewedToday && q.nextReview <= now && q.status !== 'mastered';
+            });
+            reviewQueue.sort((a, b) => a.nextReview - b.nextReview);
+
+            let newQueue = questionsData.filter(q => {
+                let isStarted = !!q.lastReviewed;
+                return q.level === currentLevel && !isStarted && q.status !== 'mastered';
+            });
+
+            normalQueue = [...reviewQueue, ...newQueue];
+
+            document.getElementById('level-card').classList.add('hidden');
+            document.getElementById('app-card').classList.remove('hidden');
+            
+            lastQuestionState = null; 
+            loadQuestion();
+        }
+
+        function startKentaNight() {
+            if (questionsData.length === 0) return alert("データ読み込み中...");
+            if (morningQueue.length > 0) return alert("先に「朝の復習」を完了させてください！");
+
+            const level = document.getElementById('kenta-level-select').value;
+
+            if (level === 'basic' || level === 'advanced') {
+                const introQs = questionsData.filter(q => q.level === 'intro');
+                if (introQs.length > 0) {
+                    const isIntroFinished = introQs.every(q => q.lastReviewed);
+                    if (!isIntroFinished) return alert("【ロック中🔒】\n入門編の問題を1周するまで、基礎編には進めません！");
+                }
+            }
+            if (level === 'advanced') {
+                const basicQs = questionsData.filter(q => q.level === 'basic');
+                if (basicQs.length > 0) {
+                    const isBasicFinished = basicQs.every(q => q.lastReviewed);
+                    if (!isBasicFinished) return alert("【ロック中🔒】\n基礎編の問題を1周するまで、実践編には進めません！");
+                }
+            }
+
+            let stats = getKentaDailyCount();
+            let remaining = 13 - stats.count;
+            if (remaining <= 0) {
+                return alert("本日の夜の学習上限（13問）に達しています。\n明日の午前4時以降に朝の復習を行ってください！");
+            }
+
+            appMode = 'kenta_night';
+            currentLevel = level;
+            
+            let levelQs = questionsData.filter(q => q.level === currentLevel);
+            if (levelQs.length === 0) return alert("このコースにはまだ問題がありません。");
+
+            let lastId = localStorage.getItem(`bokiKentaLastId_${currentLevel}`);
+            let startIndex = 0;
+            if (lastId) {
+                let idx = levelQs.findIndex(q => q.id === lastId);
+                if (idx !== -1) {
+                    startIndex = (idx + 1) % levelQs.length; 
+                }
+            }
+
+            nightQueue = [];
+            for (let i = 0; i < remaining; i++) {
+                if (i >= levelQs.length) break; 
+                let targetIndex = (startIndex + i) % levelQs.length;
+                nightQueue.push(levelQs[targetIndex]);
+            }
+
+            document.getElementById('level-card').classList.add('hidden');
+            document.getElementById('app-card').classList.remove('hidden');
+            
+            lastQuestionState = null; 
+            loadQuestion();
+        }
+
+        function startKentaMorning() {
+            appMode = 'kenta_morning';
+            document.getElementById('level-card').classList.add('hidden');
+            document.getElementById('app-card').classList.remove('hidden');
+            
+            lastQuestionState = null; 
+            loadQuestion();
+        }
+
+        function backToMenu() {
+            document.getElementById('app-card').classList.add('hidden');
+            document.getElementById('level-card').classList.remove('hidden');
+            
+            lastQuestionState = null; 
+
+            if (appMode === 'kenta_morning' || appMode === 'kenta_night') {
+                switchMainTab('kenta');
+            } else {
+                switchMainTab(appMode);
+            }
+        }
+
+        function loadQuestion() {
+            const btnUndo = document.getElementById('btn-undo');
+            if (btnUndo) {
+                if (lastQuestionState) btnUndo.classList.remove('hidden');
+                else btnUndo.classList.add('hidden');
+            }
+
+            let currentQ;
+
+            if (appMode === 'kenta_morning') {
+                if (morningQueue.length === 0) {
+                    document.getElementById('category').innerText = "";
+                    document.getElementById('play-count').innerText = ""; 
+                    document.getElementById('question').innerHTML = `<h3 style="color: #f39c12; font-size: 1.4em; margin-bottom: 10px;">朝の復習完了！☀️</h3><p style="color: #666; line-height: 1.6;">お疲れ様でした。<br>夜学習した内容がバッチリ定着しました！</p><button class="btn-main" style="margin-top: 20px; background-color: #f39c12;" onclick="backToMenu()">メニューに戻る</button>`;
+                    document.getElementById('answer-area').classList.add('hidden'); 
+                    document.getElementById('btn-show').classList.add('hidden');
+                    return;
+                }
+                currentQ = morningQueue[0]; 
+            } else if (appMode === 'kenta_night') {
+                if (nightQueue.length === 0) {
+                    document.getElementById('category').innerText = "本日の学習リミット";
+                    document.getElementById('play-count').innerText = ""; 
+                    document.getElementById('question').innerHTML = `
+                        <h3 style="color: #27ae60; font-size: 1.4em; margin-bottom: 10px;">学習完了！🌙</h3>
+                        <p style="color: #666; line-height: 1.6;">本日の夜の勉強は終了です。<br>明日の朝の「けんた式 復習」に備えましょう！</p>
+                        <button class="btn-main" style="margin-top: 20px;" onclick="backToMenu()">メニューに戻る</button>`;
+                    document.getElementById('answer-area').classList.add('hidden'); 
+                    document.getElementById('btn-show').classList.add('hidden');
+                    return;
+                }
+                currentQ = nightQueue[0];
+            } else if (appMode === 'normal') {
+                if (normalQueue.length === 0) {
+                    document.getElementById('category').innerText = "コース完了";
+                    document.getElementById('play-count').innerText = ""; 
+                    document.getElementById('question').innerHTML = `
+                        <h3 style="color: #2c3e50; font-size: 1.4em; margin-bottom: 10px;">学習完了！🎉</h3>
+                        <p style="color: #666; line-height: 1.6;">本日の「復習タスク」および「新規問題」はすべて完了しました。<br>よく頑張りました！</p>
+                        <button class="btn-main" style="margin-top: 20px;" onclick="backToMenu()">メニューに戻る</button>`;
+                    document.getElementById('answer-area').classList.add('hidden'); 
+                    document.getElementById('btn-show').classList.add('hidden');
+                    return;
+                }
+                currentQ = normalQueue[0];
+            }
+
+            const chapterText = currentQ.chapter ? currentQ.chapter + " ＞ " : "";
+            document.getElementById('category').innerText = chapterText + (currentQ.category || "");
+            
+            const playCount = currentQ.playCount || 0;
+            document.getElementById('play-count').innerText = `学習回数: ${playCount}回`;
+            
+            document.getElementById('question').innerText = currentQ.question || "";
+            document.getElementById('answer').innerHTML = currentQ.answer || ""; 
+            document.getElementById('explanation').innerText = currentQ.explanation || "";
+
+            const pointArea = document.getElementById('point-area');
+            if (userSettings.showPoint && currentQ.point && currentQ.point.trim() !== "") {
+                pointArea.innerText = "💡 要点・ポイント\n" + currentQ.point;
+                pointArea.classList.remove('hidden');
+            } else {
+                pointArea.classList.add('hidden');
+            }
+
+            document.getElementById('answer-area').classList.add('hidden');
+            
+            const btnShow = document.getElementById('btn-show');
+            btnShow.classList.remove('hidden');
+            
+            if (appMode === 'kenta_morning') btnShow.style.backgroundColor = "#f39c12"; 
+            else if (appMode === 'normal') btnShow.style.backgroundColor = "#3498db";
+            else btnShow.style.backgroundColor = "#2c3e50";
+        }
+
+        function showAnswer() {
+            document.getElementById('answer-area').classList.remove('hidden');
+            document.getElementById('btn-show').classList.add('hidden');
+            document.getElementById('sr-buttons').classList.remove('hidden');
+
+            let currentQ;
+            if (appMode === 'kenta_morning') currentQ = morningQueue[0];
+            else if (appMode === 'kenta_night') currentQ = nightQueue[0];
+            else currentQ = normalQueue[0];
+
+            let tAgain, tHard, tGood, tEasy;
+            
+            if (appMode === 'kenta_morning' || appMode === 'kenta_night') {
+                tAgain = "1分"; 
+                tHard = "更新なし"; 
+                let nextInterval = (currentQ.interval || 1) * 1.1;
+                tGood = nextInterval.toFixed(1) + "日"; 
+                tEasy = nextInterval.toFixed(1) + "日"; 
+            } else {
+                if (currentQ.status === 'learning' || !currentQ.status) { 
+                    tAgain = "1日"; 
+                    tHard = "2日"; 
+                    tGood = "3日"; 
+                    tEasy = "4日"; 
+                } else { 
+                    tAgain = "1日"; 
+                    tHard = Math.max(2, (currentQ.interval * 1.2)).toFixed(1) + "日"; 
+                    tGood = Math.max(3, (currentQ.interval * currentQ.ease)).toFixed(1) + "日"; 
+                    tEasy = Math.max(4, (currentQ.interval * currentQ.ease * 1.3)).toFixed(1) + "日"; 
+                }
+            }
+            
+            document.getElementById('time-again').innerText = tAgain; 
+            document.getElementById('time-hard').innerText = tHard; 
+            document.getElementById('time-good').innerText = tGood; 
+            document.getElementById('time-easy').innerText = tEasy;
+        }
+
+        async function undoLastAnswer() {
+            if (!lastQuestionState) return;
+
+            let targetQ = questionsData.find(q => q.id === lastQuestionState.id);
+            if (!targetQ) return;
+
+            targetQ.status = lastQuestionState.status;
+            targetQ.step = lastQuestionState.step;
+            targetQ.interval = lastQuestionState.interval;
+            targetQ.ease = lastQuestionState.ease;
+            targetQ.nextReview = lastQuestionState.nextReview;
+            targetQ.lastReviewed = lastQuestionState.lastReviewed;
+            targetQ.playCount = lastQuestionState.playCount;
+            targetQ.kentaNightReviewedAt = lastQuestionState.kentaNightReviewedAt;
+
+            try { 
+                await updateDoc(doc(db, "questions", targetQ.id), { 
+                    status: targetQ.status, 
+                    step: targetQ.step, 
+                    interval: targetQ.interval, 
+                    ease: targetQ.ease,
+                    nextReview: targetQ.nextReview, 
+                    lastReviewed: targetQ.lastReviewed,
+                    playCount: targetQ.playCount,
+                    kentaNightReviewedAt: targetQ.kentaNightReviewedAt
+                }); 
+            } catch (e) { console.error("Undo保存エラー: ", e); }
+
+            undoActivity();
+
+            if (lastQuestionState.mode === 'kenta_night') {
+                decrementKentaDailyCount();
+            }
+
+            if (appMode === 'kenta_morning') morningQueue.unshift(targetQ);
+            else if (appMode === 'kenta_night') nightQueue.unshift(targetQ);
+            else normalQueue.unshift(targetQ);
+
+            lastQuestionState = null;
+            
+            // 🌟 追加：巻き戻した結果をクラウドに同期 🌟
+            syncUserData();
+            loadQuestion();
+        }
+
+        async function evaluateAnswer(rating) {
+            let currentQ;
+            if (appMode === 'kenta_morning') currentQ = morningQueue[0];
+            else if (appMode === 'kenta_night') currentQ = nightQueue[0];
+            else currentQ = normalQueue[0];
+
+            const now = getNow(); 
+            const MINUTE = 60 * 1000; 
+            const DAY = 24 * 60 * 60 * 1000;
+
+            lastQuestionState = {
+                id: currentQ.id,
+                mode: appMode,
+                status: currentQ.status || 'learning',
+                step: currentQ.step || 0,
+                interval: currentQ.interval || 0,
+                ease: currentQ.ease || 2.5,
+                nextReview: currentQ.nextReview || 0,
+                lastReviewed: currentQ.lastReviewed || null,
+                playCount: currentQ.playCount || 0,
+                kentaNightReviewedAt: currentQ.kentaNightReviewedAt || null
+            };
+
+            if (appMode === 'kenta_morning' || appMode === 'kenta_night') {
+                if (rating === 'again') { 
+                    currentQ.nextReview = now + 1 * MINUTE; 
+                    currentQ.status = 'learning';
+                } else if (rating === 'hard') { 
+                    currentQ.interval = currentQ.interval || 1;
+                    currentQ.nextReview = now + (currentQ.interval * DAY);
+                    currentQ.status = 'learning';
+                } else if (rating === 'good' || rating === 'easy') { 
+                    currentQ.interval = (currentQ.interval || 1) * 1.1;
+                    currentQ.nextReview = now + (currentQ.interval * DAY);
+                    currentQ.status = 'learning';
+                }
+            } else {
+                currentQ.ease = currentQ.ease || 2.5;
+                currentQ.interval = currentQ.interval || 0;
+
+                if (currentQ.status === 'learning' || !currentQ.status) {
+                    if (rating === 'again') currentQ.interval = 1;
+                    else if (rating === 'hard') currentQ.interval = 2;
+                    else if (rating === 'good') currentQ.interval = 3;
+                    else if (rating === 'easy') currentQ.interval = 4;
+                    
+                    currentQ.status = 'graduated';
+                    currentQ.nextReview = now + (currentQ.interval * DAY);
+                } else if (currentQ.status === 'graduated') {
+                    if (rating === 'again') { 
+                        currentQ.interval = 1; 
+                        currentQ.ease = Math.max(1.3, currentQ.ease - 0.20); 
+                    } else if (rating === 'hard') { 
+                        currentQ.interval = Math.max(2, currentQ.interval * 1.2); 
+                        currentQ.ease = Math.max(1.3, currentQ.ease - 0.15); 
+                    } else if (rating === 'good') { 
+                        currentQ.interval = Math.max(3, currentQ.interval * currentQ.ease); 
+                    } else if (rating === 'easy') { 
+                        currentQ.interval = Math.max(4, currentQ.interval * currentQ.ease * 1.3); 
+                        currentQ.ease = currentQ.ease + 0.15; 
+                    }
+                    currentQ.nextReview = now + (currentQ.interval * DAY);
+                }
+            }
+
+            currentQ.playCount = (currentQ.playCount || 0) + 1;
+            
+            recordActivity();
+
+            let updateData = { 
+                status: currentQ.status, 
+                step: currentQ.step, 
+                interval: currentQ.interval, 
+                ease: currentQ.ease,
+                nextReview: currentQ.nextReview, 
+                lastReviewed: now,
+                playCount: currentQ.playCount 
+            };
+
+            if (appMode === 'kenta_night') {
+                incrementKentaDailyCount();
+                updateData.kentaNightReviewedAt = now;
+                localStorage.setItem(`bokiKentaLastId_${currentLevel}`, currentQ.id); 
+            } else if (appMode === 'kenta_morning') {
+                updateData.kentaNightReviewedAt = null;
+            }
+
+            try { 
+                await updateDoc(doc(db, "questions", currentQ.id), updateData); 
+                currentQ.kentaNightReviewedAt = updateData.kentaNightReviewedAt; 
+            } catch (e) { console.error("保存エラー: ", e); }
+            
+            if (appMode === 'kenta_morning') morningQueue.shift(); 
+            else if (appMode === 'kenta_night') nightQueue.shift();
+            else normalQueue.shift();
+            
+            // 🌟 追加：解答し終わったらクラウドに記録を同期する 🌟
+            syncUserData();
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
