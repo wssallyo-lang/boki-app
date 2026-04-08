@@ -255,9 +255,8 @@
     </div>
 
     <script type="module">
-        // 🌟 追加：setDoc, getDoc をインポート 🌟
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, getDocs, doc, updateDoc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -306,13 +305,11 @@
         window.signupApp = signupApp;
         window.logoutApp = logoutApp;
 
-        // 🌟 新規追加：クラウドからユーザー専用の記録（ローカルデータ）を引っ張ってくる 🌟
         async function loadUserData(uid) {
             try {
                 const userDoc = await getDoc(doc(db, "users", uid));
                 if (userDoc.exists()) {
                     const data = userDoc.data();
-                    // クラウドに保存されていた設定や記録をローカルに上書きする
                     if (data.bokiSettings) {
                         localStorage.setItem('bokiSettings', JSON.stringify(data.bokiSettings));
                         userSettings = { ...userSettings, ...data.bokiSettings };
@@ -326,7 +323,6 @@
                         if (data.kentaLastIds.advanced) localStorage.setItem('bokiKentaLastId_advanced', data.kentaLastIds.advanced);
                     }
 
-                    // 画面への反映
                     document.getElementById('setting-show-point').checked = userSettings.showPoint;
                     document.getElementById('setting-test-mode').checked = userSettings.testMode;
                     if (userSettings.virtualTime) document.getElementById('setting-virtual-time').value = userSettings.virtualTime;
@@ -338,7 +334,6 @@
             }
         }
 
-        // 🌟 新規追加：ローカルの記録をクラウドにバックアップ（同期）する 🌟
         async function syncUserData() {
             if (!auth.currentUser) return;
             const uid = auth.currentUser.uid;
@@ -360,16 +355,15 @@
             }
         }
 
-        // ログイン状態の監視
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 document.getElementById('login-card').classList.add('hidden');
                 document.getElementById('level-card').classList.remove('hidden');
                 
-                // 🌟 追加：ログイン成功時にクラウドから記録を引っ張ってくる 🌟
                 await loadUserData(user.uid);
                 
-                fetchQuestionsFromDB();
+                // 🌟 個別のセーブデータを読み込むよう修正 🌟
+                await fetchQuestionsFromDB(user.uid);
             } else {
                 document.getElementById('login-card').classList.remove('hidden');
                 document.getElementById('level-card').classList.add('hidden');
@@ -576,13 +570,42 @@
             renderCalendar(currentCalYear, currentCalMonth);
         }
 
-        async function fetchQuestionsFromDB() {
+        // 🌟 修正：問題データとユーザー個人の学習データを分けて読み込む 🌟
+        async function fetchQuestionsFromDB(uid) {
             try {
+                // ① まずマスターとなる問題定義だけを取得（共通）
                 const querySnapshot = await getDocs(collection(db, "questions"));
-                questionsData = [];
+                let baseQuestions = [];
                 querySnapshot.forEach((doc) => { 
                     const data = doc.data();
-                    if (!data.isEmptyChapter) questionsData.push({ id: doc.id, ...data }); 
+                    if (!data.isEmptyChapter) {
+                        baseQuestions.push({
+                            id: doc.id,
+                            chapter: data.chapter,
+                            category: data.category,
+                            question: data.question,
+                            answer: data.answer,
+                            explanation: data.explanation,
+                            point: data.point,
+                            level: data.level,
+                            chapterOrderNum: data.chapterOrderNum,
+                            catOrderNum: data.catOrderNum,
+                            orderNum: data.orderNum
+                        });
+                    }
+                });
+
+                // ② そのユーザー専用の学習進捗データ（セーブデータ）を取得
+                const progressSnapshot = await getDocs(collection(db, "users", uid, "progress"));
+                let userProgress = {};
+                progressSnapshot.forEach((doc) => {
+                    userProgress[doc.id] = doc.data();
+                });
+
+                // ③ マスター問題と個人の進捗を合体させる！
+                questionsData = baseQuestions.map(q => {
+                    const p = userProgress[q.id] || {};
+                    return { ...q, ...p };
                 });
                 
                 questionsData.sort((a, b) => {
@@ -652,7 +675,6 @@
             }
             localStorage.setItem('bokiSettings', JSON.stringify(userSettings));
             
-            // 🌟 追加：設定を変えたらクラウドにも保存 🌟
             syncUserData();
         }
 
@@ -1035,7 +1057,8 @@
         }
 
         async function undoLastAnswer() {
-            if (!lastQuestionState) return;
+            if (!lastQuestionState || !auth.currentUser) return;
+            const uid = auth.currentUser.uid;
 
             let targetQ = questionsData.find(q => q.id === lastQuestionState.id);
             if (!targetQ) return;
@@ -1050,7 +1073,8 @@
             targetQ.kentaNightReviewedAt = lastQuestionState.kentaNightReviewedAt;
 
             try { 
-                await updateDoc(doc(db, "questions", targetQ.id), { 
+                // 🌟 修正：個人の進捗データ（progress）に上書きする 🌟
+                await setDoc(doc(db, "users", uid, "progress", targetQ.id), { 
                     status: targetQ.status, 
                     step: targetQ.step, 
                     interval: targetQ.interval, 
@@ -1059,7 +1083,7 @@
                     lastReviewed: targetQ.lastReviewed,
                     playCount: targetQ.playCount,
                     kentaNightReviewedAt: targetQ.kentaNightReviewedAt
-                }); 
+                }, { merge: true }); 
             } catch (e) { console.error("Undo保存エラー: ", e); }
 
             undoActivity();
@@ -1074,7 +1098,6 @@
 
             lastQuestionState = null;
             
-            // 🌟 追加：巻き戻した結果をクラウドに同期 🌟
             syncUserData();
             loadQuestion();
         }
@@ -1167,7 +1190,11 @@
             }
 
             try { 
-                await updateDoc(doc(db, "questions", currentQ.id), updateData); 
+                // 🌟 修正：個人の進捗データ（progress）にだけ上書きする 🌟
+                if (auth.currentUser) {
+                    const uid = auth.currentUser.uid;
+                    await setDoc(doc(db, "users", uid, "progress", currentQ.id), updateData, { merge: true }); 
+                }
                 currentQ.kentaNightReviewedAt = updateData.kentaNightReviewedAt; 
             } catch (e) { console.error("保存エラー: ", e); }
             
@@ -1175,7 +1202,6 @@
             else if (appMode === 'kenta_night') nightQueue.shift();
             else normalQueue.shift();
             
-            // 🌟 追加：解答し終わったらクラウドに記録を同期する 🌟
             syncUserData();
             loadQuestion();
         }
