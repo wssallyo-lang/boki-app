@@ -575,13 +575,15 @@
             renderCalendar(currentCalYear, currentCalMonth);
         }
 
+        // 🌟 非公開問題を読み込まないようにフィルターを追加！ 🌟
         async function fetchQuestionsFromDB(uid) {
             try {
                 const querySnapshot = await getDocs(collection(db, "questions"));
                 let baseQuestions = [];
                 querySnapshot.forEach((doc) => { 
                     const data = doc.data();
-                    if (!data.isEmptyChapter) {
+                    // 非公開設定(isPublished === false)の問題はユーザーの配列に入れない
+                    if (!data.isEmptyChapter && data.isPublished !== false) {
                         baseQuestions.push({
                             id: doc.id,
                             chapter: data.chapter, category: data.category,
